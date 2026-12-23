@@ -54,6 +54,26 @@ fn mount_order(dir_names: &[String]) -> Result<Vec<String>> {
             .cloned()
     };
     let mut order = Vec::with_capacity(VANILLA_BASE_ORDER.len());
+    let any_base = VANILLA_BASE_ORDER.iter().any(|base| find(base).is_some());
+    let patch_base = find("patch.MPQ");
+    let mut patches: Vec<String> = dir_names
+        .iter()
+        .filter(|n| is_patch_glob_match(n))
+        .cloned()
+        .collect();
+    patches.sort_by_key(|n| n.to_ascii_lowercase());
+
+    // Consolidated patch-only archive sets (e.g. a repacked `Data/` holding `patch.MPQ` plus
+    // `patch-?.MPQ` with no separate base archives): mount those in priority order. When ANY
+    // standard base archive is present (or no `patch-?.MPQ` accompanies `patch.MPQ`), keep
+    // upstream's strict check so an incomplete standard install fails loudly naming it.
+    if !any_base && patch_base.is_some() && !patches.is_empty() {
+        order.extend(patch_base);
+        order.extend(patches);
+        order.extend(find("speech2.MPQ"));
+        return Ok(order);
+    }
+
     for base in VANILLA_BASE_ORDER.iter().rev() {
         let Some(name) = find(base) else {
             bail!("Failed to open archive Data\\{base}: the file is not there");
@@ -61,13 +81,7 @@ fn mount_order(dir_names: &[String]) -> Result<Vec<String>> {
         order.push(name);
     }
     order.reverse();
-    order.extend(find("patch.MPQ"));
-    let mut patches: Vec<String> = dir_names
-        .iter()
-        .filter(|n| is_patch_glob_match(n))
-        .cloned()
-        .collect();
-    patches.sort_by_key(|n| n.to_ascii_lowercase());
+    order.extend(patch_base);
     order.extend(patches);
     order.extend(find("speech2.MPQ"));
     Ok(order)
@@ -522,6 +536,15 @@ mod tests {
         assert!(
             mount_order(&with_bases(&[])).is_ok(),
             "no patch, no speech2"
+        );
+    }
+
+    #[test]
+    fn consolidated_patch_only_folder_mounts_in_priority_order() {
+        let dir = owned(&["patch-E.MPQ", "patch-2.MPQ", "patch.MPQ", "patch-a.MPQ"]);
+        assert_eq!(
+            mount_order(&dir).unwrap(),
+            owned(&["patch.MPQ", "patch-2.MPQ", "patch-a.MPQ", "patch-E.MPQ"])
         );
     }
 

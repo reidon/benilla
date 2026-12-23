@@ -237,6 +237,8 @@ struct GxCell {
     dirty_since: u32,
     /// The cell's fader placements by uniqueId; empty on regions.
     faders: bevy::platform::collections::HashMap<u32, GxFader>,
+    /// `(object_uid, item_index)` pairs updated on every bake for non-destructive doodad clearing.
+    uid_items: Vec<(u32, u16)>,
     /// The published kill bitmap no longer matches the fader states; the scan rebuilds it.
     bits_stale: bool,
     /// XZ bounds of the faders' centres, for the scan's ring test.
@@ -304,6 +306,8 @@ pub struct StaticGx {
     pending_despawn: Vec<Entity>,
     /// Lifetime exile events for the census: spawns, re-admits, gone-despawns.
     fade_events: [u32; 3],
+    /// Non-destructive set of `MDDF` `uniqueId`s hidden from retained cell draws (e.g. felled trees).
+    suppressed_uids: std::collections::HashSet<u32>,
     /// [`StaticGx::flush_now`]'s request, cleared by the next flush.
     flush_now: bool,
 }
@@ -602,6 +606,19 @@ impl StaticGx {
     /// shape), or a prop of a placement without an instance entity.
     pub fn tally_prop_declined(&mut self, no_instance: bool) {
         self.declined[if no_instance { 4 } else { 3 }] += 1;
+    }
+
+    /// Replace the set of non-destructively hidden `MDDF` doodad `uniqueId`s (e.g. felled trees
+    /// or cleared rocks). Restoring a UID makes it immediately visible again without re-baking.
+    pub fn set_suppressed_doodads(&mut self, uids: std::collections::HashSet<u32>) {
+        if self.suppressed_uids == uids {
+            return;
+        }
+        self.suppressed_uids = uids;
+        for cell in self.cells.values_mut() {
+            cell.bits_stale = true;
+            cell.settled = None;
+        }
     }
 
     /// Drop a dead owner tile's cell items and mark their cells for re-bake; a diverted batch has

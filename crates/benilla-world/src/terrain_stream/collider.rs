@@ -20,6 +20,11 @@ const ATTACH_BUDGET: Duration = Duration::from_millis(2);
 #[derive(Resource)]
 pub(super) struct AttachBudget(pub(super) Duration);
 
+/// Optional tag carrying a map doodad's `MDDF` `unique_id` on unwelded single-hull colliders
+/// so external settlement builders can disable/re-enable tree & rock physics when felled/regrown.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct DoodadColliderUid(pub u32);
+
 /// A static collider building on the async compute pool, which [`finish_colliders`] attaches to
 /// this entity.
 #[derive(Component)]

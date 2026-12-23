@@ -28,6 +28,7 @@ use benilla_assets::RenderConfig;
 use benilla_assets::{m2_url, wmo_url};
 
 mod collider;
+pub use collider::DoodadColliderUid;
 mod furnish;
 pub mod merge;
 mod queries;

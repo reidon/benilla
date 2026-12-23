@@ -174,6 +174,7 @@ pub(super) fn cull_cells(
         props,
         world,
         fade_events,
+        suppressed_uids,
         ..
     } = &mut *gx;
     // Reap regions whose instance died with its placement; a WMO placement never changes owner
@@ -194,10 +195,28 @@ pub(super) fn cull_cells(
     let doodads_on =
         m.kind_visible[crate::model_render::kind_index(crate::model_render::ModelKind::Doodad)];
 
-    // ---- The fader exile scan ----
+    // ---- The fader exile scan + non-destructive doodad suppression ----
     let cam_xz = Vec2::new(cam_pos.x, cam_pos.z);
     for (&key, cell) in cells.iter_mut() {
         if cell.faders.is_empty() {
+            if cell.bits_stale {
+                if let Some(draw) = world.cells.get_mut(&key) {
+                    let draw = std::sync::Arc::make_mut(draw);
+                    draw.killed.iter_mut().for_each(|w| *w = 0);
+                    if !suppressed_uids.is_empty() {
+                        for &(uid, idx) in &cell.uid_items {
+                            if suppressed_uids.contains(&uid) {
+                                let i = usize::from(idx);
+                                if let Some(w) = draw.killed.get_mut(i / 64) {
+                                    *w |= 1u64 << (i % 64);
+                                }
+                            }
+                        }
+                    }
+                    draw.killed_rev = draw.killed_rev.wrapping_add(1);
+                }
+                cell.bits_stale = false;
+            }
             continue;
         }
         let Some((mn, mx)) = cell.fader_bounds else {
@@ -317,6 +336,16 @@ pub(super) fn cull_cells(
                         let i = usize::from(i);
                         if let Some(w) = draw.killed.get_mut(i / 64) {
                             *w |= 1u64 << (i % 64);
+                        }
+                    }
+                }
+                if !suppressed_uids.is_empty() {
+                    for &(uid, idx) in &cell.uid_items {
+                        if suppressed_uids.contains(&uid) {
+                            let i = usize::from(idx);
+                            if let Some(w) = draw.killed.get_mut(i / 64) {
+                                *w |= 1u64 << (i % 64);
+                            }
                         }
                     }
                 }

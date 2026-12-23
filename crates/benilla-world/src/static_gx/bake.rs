@@ -162,17 +162,17 @@ fn bake_due(state: &super::GxCell, published: bool, frame: u32, now: bool) -> bo
 /// Remap each fader's kill targets to the post-sort item order and mark the bitmap stale. The
 /// scan runs next in the same chain, so no frame draws with a previous bake's indices.
 fn remap_fader_items(state: &mut super::GxCell) {
-    if state.faders.is_empty() {
-        return;
-    }
+    state.uid_items.clear();
+    state.uid_items.reserve(state.items.len());
     for f in state.faders.values_mut() {
         f.items.clear();
     }
     for (idx, item) in state.items.iter().enumerate() {
+        let idx_u16 = u16::try_from(idx).expect("gx cell under u16 items");
+        state.uid_items.push((item.object.id, idx_u16));
         if let Some(uid) = item.fader {
             if let Some(f) = state.faders.get_mut(&uid) {
-                f.items
-                    .push(u16::try_from(idx).expect("gx cell under u16 items"));
+                f.items.push(idx_u16);
             }
         }
     }

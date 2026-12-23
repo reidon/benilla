@@ -249,10 +249,13 @@ pub(super) fn spawn_loaded_placements(
                         if hull_weld_disabled() {
                             ents.push(
                                 commands
-                                    .spawn(PendingCollider::new(
-                                        build_collider_task(verts, tris),
-                                        None,
-                                        !doodad_hulls_bare(),
+                                    .spawn((
+                                        PendingCollider::new(
+                                            build_collider_task(verts, tris),
+                                            None,
+                                            !doodad_hulls_bare(),
+                                        ),
+                                        super::collider::DoodadColliderUid(unique_id),
                                     ))
                                     .id(),
                             );
